@@ -5,10 +5,12 @@ Needs two environment variables (set as GitHub Secrets):
   CHAT_ID    - the group's chat id (a negative number like -1001234567890)
   TOPIC_ID   - (optional) the topic's id, so messages go into that topic
 """
+import html
 import json
 import os
 import sys
 import zipfile
+from datetime import datetime, timedelta, timezone
 
 import requests
 
@@ -34,7 +36,8 @@ batch = index[start:start + PER_DAY]
 day = progress["day"] + 1
 
 labels = ", ".join(f"Ex {q['exercise']} Q{q['question']}" for q in batch)
-caption = f"📚 Day {day}\n{labels}\n\nSolve လုပ်ပြီး ဒီ group ထဲ ပို့ပါ 💪"
+today = datetime.now(timezone(timedelta(hours=6, minutes=30))).strftime("%d.%m.%Y")
+caption = f"📚 {today}\n{labels}\n\nSolve these problems and send your answers in this group. 💪"
 
 files = {}
 media = []
@@ -60,6 +63,17 @@ else:
 print(r.status_code, r.text[:300])
 if not r.ok:
     sys.exit(1)
+
+# answers, hidden as a spoiler (students tap to see them)
+ans_path = os.path.join(HERE, "answers.json")
+answers = json.load(open(ans_path, encoding="utf-8")) if os.path.exists(ans_path) else {}
+lines = [f"<b>Ex {q['exercise']} Q{q['question']}</b>\n<tg-spoiler>{html.escape(answers[q['file']])}</tg-spoiler>"
+         for q in batch if answers.get(q["file"])]
+if lines:
+    text = "✅ Final answers (tap to see)\n\n" + "\n\n".join(lines)
+    r2 = requests.post(f"{api}/sendMessage",
+                       data={"chat_id": chat_id, "text": text, "parse_mode": "HTML", **extra}, timeout=60)
+    print("answers:", r2.status_code, r2.text[:200])
 
 progress = {"next": start + len(batch), "day": day}
 json.dump(progress, open(PROGRESS, "w"))
