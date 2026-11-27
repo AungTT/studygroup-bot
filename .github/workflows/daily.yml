@@ -2,15 +2,21 @@ name: Daily questions
 
 on:
   schedule:
-    # 02:30 UTC = 9:00 AM Myanmar time
-    - cron: "30 2 * * *"
-  workflow_dispatch: {}
+    - cron: "30 2 * * *"    # 9:00 AM Myanmar time - send questions
+    - cron: "30 11 * * *"   # 6:00 PM Myanmar time - reminder
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "send = send questions, remind = send reminder"
+        type: choice
+        options: [send, remind]
+        default: send
 
 permissions:
   contents: write
 
 jobs:
-  send:
+  run:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +28,7 @@ jobs:
       - run: pip install requests
 
       - name: Send today's questions
+        if: github.event.schedule == '30 2 * * *' || inputs.task == 'send'
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
@@ -29,10 +36,18 @@ jobs:
           PER_DAY: "3"
         run: python send_daily.py
 
+      - name: Remind students who have not submitted
+        if: github.event.schedule == '30 11 * * *' || inputs.task == 'remind'
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          SUBMIT_TOPIC_ID: ${{ secrets.SUBMIT_TOPIC_ID }}
+        run: python remind.py
+
       - name: Save progress
         run: |
           git config user.name "study-bot"
           git config user.email "study-bot@users.noreply.github.com"
-          git add progress.json
+          git add progress.json state.json 2>/dev/null || git add progress.json
           git diff --cached --quiet || git commit -m "progress update"
           git push
