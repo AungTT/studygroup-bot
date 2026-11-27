@@ -1,0 +1,38 @@
+name: Daily questions
+
+on:
+  schedule:
+    # 02:30 UTC = 9:00 AM Myanmar time
+    - cron: "30 2 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: Send today's questions
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          TOPIC_ID: ${{ secrets.TOPIC_ID }}
+          PER_DAY: "3"
+        run: python send_daily.py
+
+      - name: Save progress
+        run: |
+          git config user.name "study-bot"
+          git config user.email "study-bot@users.noreply.github.com"
+          git add progress.json
+          git diff --cached --quiet || git commit -m "progress update"
+          git push
