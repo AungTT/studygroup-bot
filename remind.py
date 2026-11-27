@@ -86,10 +86,18 @@ for uid, info in state["members"].items():
         continue
     missing.append((uid, info))
 
-# 3. send the reminder
-if missing:
+# 3. send the reminder: private message first, tag in the group only if that fails
+dm_text = ("⏰ Reminder\n\nYou haven't submitted today's problems yet. "
+           "Please send your answers in the Submit topic of the study group today. 💪")
+dm_ok, need_tag = [], []
+for uid, info in missing:
+    r = call("sendMessage", chat_id=uid, text=dm_text)
+    (dm_ok if r.get("ok") else need_tag).append((uid, info))
+print("Private reminder sent to:", [i["name"] for _, i in dm_ok])
+
+if need_tag:  # these students have not pressed Start on the bot yet
     tags = []
-    for uid, info in missing:
+    for uid, info in need_tag:
         if info.get("username"):
             tags.append("@" + info["username"])
         else:
@@ -101,8 +109,9 @@ if missing:
     if remind_topic != 1:  # General topic: send without a topic id
         params["message_thread_id"] = remind_topic
     call("sendMessage", **params)
-    print("Reminded:", [i["name"] for _, i in missing])
-else:
+    print("Tagged in group:", [i["name"] for _, i in need_tag])
+
+if not missing:
     print("Everyone has submitted (or no students seen yet).")
 
 json.dump(state, open(STATE, "w"), ensure_ascii=False, indent=1)
