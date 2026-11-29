@@ -1,9 +1,6 @@
 name: Daily questions
 
 on:
-  schedule:
-    - cron: "30 2 * * *"    # 9:00 AM Myanmar time - send questions
-    - cron: "30 11 * * *"   # 6:00 PM Myanmar time - reminder
   workflow_dispatch:
     inputs:
       task:
@@ -28,7 +25,7 @@ jobs:
       - run: pip install requests
 
       - name: Send today's questions
-        if: github.event.schedule == '30 2 * * *' || inputs.task == 'send'
+        if: inputs.task == 'send'
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
@@ -37,7 +34,7 @@ jobs:
         run: python send_daily.py
 
       - name: Remind students who have not submitted
-        if: github.event.schedule == '30 11 * * *' || inputs.task == 'remind'
+        if: inputs.task == 'remind'
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
